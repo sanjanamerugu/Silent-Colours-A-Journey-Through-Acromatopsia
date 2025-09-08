@@ -1,0 +1,70 @@
+# ISL Gesture to Text: Live Recognition with Template Matching
+
+import cv2
+import os
+import numpy as np
+
+# Path to gesture templates (A-Z JPGs)
+template_dir = "C:\Users\veena\Downloads\Sign-Language-Interpreter-using-Deep-Learning-master\Sign-Language-Interpreter-using-Deep-Learning-master\Code\ISL_A-Z_Gestures_300DPI"  # Replace with your actual folder
+
+# Load templates
+templates = {}
+for file in os.listdir(template_dir):
+    if file.endswith(".jpg"):
+        letter = file.split("_")[-1].split(".")[0]  # Extract A-Z from ISL_A.jpg
+        img = cv2.imread(os.path.join(template_dir, file), cv2.IMREAD_GRAYSCALE)
+        img = cv2.resize(img, (200, 200))
+        templates[letter.upper()] = img
+
+# Initialize webcam
+cap = cv2.VideoCapture(0)
+
+font = cv2.FONT_HERSHEY_SIMPLEX
+recognized_text = ""
+
+print("Press 'q' to quit, 'c' to clear text.")
+
+while True:
+    ret, frame = cap.read()
+    if not ret:
+        break
+
+    # Define ROI (Region of Interest) where hand is shown
+    x0, y0, width = 100, 100, 300
+    roi = frame[y0:y0+width, x0:x0+width]
+
+    # Preprocess ROI
+    gray_roi = cv2.cvtColor(roi, cv2.COLOR_BGR2GRAY)
+    resized_roi = cv2.resize(gray_roi, (200, 200))
+
+    # Compare with each template
+    best_score = -1
+    best_letter = ""
+    for letter, template in templates.items():
+        result = cv2.matchTemplate(resized_roi, template, cv2.TM_CCOEFF_NORMED)
+        _, score, _, _ = cv2.minMaxLoc(result)
+        if score > best_score:
+            best_score = score
+            best_letter = letter
+
+    # Threshold to filter poor matches
+    if best_score > 0.5:
+        cv2.putText(frame, f"Detected: {best_letter}", (50, 50), font, 1, (0, 255, 0), 2)
+
+    # Draw ROI
+    cv2.rectangle(frame, (x0, y0), (x0 + width, y0 + width), (255, 0, 0), 2)
+    cv2.putText(frame, recognized_text, (50, 450), font, 1.2, (255, 255, 255), 2)
+
+    cv2.imshow("ISL Gesture Recognition", frame)
+
+    key = cv2.waitKey(1)
+    if key == ord('q'):
+        break
+    elif key == ord('c'):
+        recognized_text = ""
+    elif key == ord(' '):
+        if best_score > 0.5:
+            recognized_text += best_letter
+
+cap.release()
+cv2.destroyAllWindows()
